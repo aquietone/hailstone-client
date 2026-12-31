@@ -463,6 +463,76 @@ TEST_CASE("native plugins: nameplate status belongs to the active provider and s
     CHECK(status(0, 0) == 0);
 }
 
+TEST_CASE("native plugins: spawn_visuals changes how a spawn is drawn and nothing else") {
+    Host h(false, nullptr, HAILSTONE_PROBE_PLUGIN);
+    h.approve(plugin::kCapAll);
+    REQUIRE(h.plugins->load("HostProbe"));
+    auto& world = h.world.conn->world_for_test();
+    game::Spawn made;
+    made.id = 9001;
+    made.incarnation = 77;
+    made.race = 1;
+    made.size = made.heights.height = 6.0f;
+    world.set_heights(made);
+    world.spawns[9001] = made;
+    game::Spawn& s = world.spawns.at(9001);
+    const auto set = [&](const std::string& args) {
+        h.printed.clear();
+        h.run("/probedrawsize " + args);
+        return h.printed_line("[Probe] draw size 1");
+    };
+    REQUIRE(set("9001 77 3"));
+    CHECK(s.draw_size == 3.0f);
+    CHECK(s.drawn_scale() == doctest::Approx(made.heights.model_scale * 0.5f));
+    // The game's own size stays.
+    CHECK(s.size == made.size);
+    CHECK(s.heights.height == made.heights.height);
+    CHECK(s.heights.model_scale == made.heights.model_scale);
+    CHECK(s.heights.avatar_height == made.heights.avatar_height);
+    CHECK(s.heights.view_height == made.heights.view_height);
+
+    // Refused, leaving it as it was: another incarnation, no such spawn, sizes out of range.
+    for (const char* bad : {"9001 78 5", "9002 77 5", "9001 77 0.5", "9001 77 251", "9001 77 -1", "9001 77 nan"}) {
+        CAPTURE(bad);
+        CHECK_FALSE(set(bad));
+        CHECK(s.draw_size == 3.0f);
+    }
+    // A size the server sends meanwhile: still drawn at the plugin's, and at the server's new one after it.
+    world.change_height(s, 12.0f, 0.0f, 1.0f);
+    CHECK(s.drawn_scale() == doctest::Approx(made.heights.model_scale * 0.5f));
+    REQUIRE(set("9001 77 0"));
+    CHECK(s.draw_ratio() == 1.0f);
+    CHECK(s.drawn_scale() == s.heights.model_scale);
+
+    // One plugin's at a time.
+    REQUIRE(h.world.conn->set_draw_size(0xffffff, 9001, 77, 4.0f));
+    CHECK_FALSE(set("9001 77 5"));
+    CHECK_FALSE(set("9001 77 0"));
+    h.run("/probedrawsize clear");
+    CHECK(s.draw_size == 4.0f);
+    h.world.conn->clear_draw_sizes(0xffffff);
+    REQUIRE(set("9001 77 5"));
+    h.run("/probedrawsize clear");
+    CHECK(s.draw_size == 0.0f);
+
+    for (const auto cap : {plugin::kCapRead, plugin::kCapUi, plugin::kCapExtend}) {
+        REQUIRE(set("9001 77 5"));
+        h.approve(plugin::kCapAll & ~cap);
+        h.plugins->policy_changed({});
+        CHECK(s.draw_size == 0.0f);
+        CHECK_FALSE(set("9001 77 5"));
+        h.approve(plugin::kCapAll);
+        h.plugins->policy_changed({});
+    }
+    REQUIRE(set("9001 77 5"));
+    h.run("/probemapcycle"); // set_active(0), then (1)
+    CHECK(s.draw_size == 0.0f);
+    REQUIRE(set("9001 77 5"));
+    REQUIRE(h.plugins->unload("HostProbe"));
+    CHECK(s.draw_size == 0.0f);
+    CHECK(s.draw_size_owner == 0);
+}
+
 TEST_CASE("native plugins: nameplate frame lease and canvas ownership") {
     Host h(false, nullptr, HAILSTONE_PROBE_PLUGIN);
     h.approve(plugin::kCapAll);

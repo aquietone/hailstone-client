@@ -1914,7 +1914,7 @@ void ActorRenderer::animate_spawns(UploadBatch& upload, const glm::vec3& camera_
                 const auto& d = *it->second;
                 const auto& s = entry->second;
                 const auto pos = s.display_valid ? s.display_position : s.position;
-                const auto radius = bound_radius(*d.model, d.mesh.get()) * s.heights.model_scale;
+                const auto radius = bound_radius(*d.model, d.mesh.get()) * s.drawn_scale();
                 return actor_needs_pose(&*pose_view_, pos, radius, pose_sun_, shadow_from_, shadow_reach_, pose_points_);
             });
         };
@@ -1982,7 +1982,7 @@ void ActorRenderer::animate_spawns(UploadBatch& upload, const glm::vec3& camera_
         }
         const auto& model = actor.model;
         const float heading = previewing ? preview->heading : (s.display_valid ? s.display_heading : s.heading);
-        float scale = s.heights.model_scale; // the actor's scale: SetHeights' +0x31c (game/spawn_heights.h)
+        float scale = s.drawn_scale(); // the actor's scale: SetHeights' +0x31c (game/spawn_heights.h), or a plugin's drawn size
 
         auto& st = spawns_[id];
         // Drawn alive last frame: a visible living -> dead transition plays the fall, even when the model changes in

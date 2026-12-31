@@ -68,7 +68,17 @@ struct CameraTarget {
     std::optional<float> mount_seat_z;
     // The tether camera's sitting case: the spawn's bone 0 world z (0x58c8a0(S, 0)), when found.
     std::optional<float> root_bone_z;
+    // Hailstone: a spawn a plugin has drawn at another size (size_camera_target): its drawn eye above z, below 0 for
+    // one drawn small. z itself stays the spawn's own, clear of the scenery, where the sweeps start.
+    std::optional<float> drawn_eye;
 };
+
+// Hailstone (the SDK's spawn_visuals service): the height above the feet of a view `view` above them, for a spawn drawn
+// `ratio` times its own size. One drawn small keeps the near plane out of the ground.
+float drawn_view_height(float view, float ratio);
+
+// The target as drawn `ratio` times its own size, `avatar_height` its z above its feet. Unchanged at 1.
+void size_camera_target(CameraTarget& t, float avatar_height, float ratio);
 
 // unk_EQCamera_SetPosition's sweep (s3dCollideSphereWithWorld, mode 3, radius 0.25): where a sphere moved from `from`
 // toward `to` stops, or nullopt when the sweep is refused (the outputs are then left as they were).

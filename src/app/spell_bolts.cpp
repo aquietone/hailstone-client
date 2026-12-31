@@ -33,7 +33,7 @@ std::optional<Body> body(const net::GameConnection& conn, std::uint32_t id) {
     if (it == spawns.end()) return std::nullopt;
     const game::Spawn& s = it->second;
     glm::vec3 p = s.display_valid ? s.display_position : s.position;
-    return Body{p - glm::vec3(0.0f, 0.0f, s.heights.avatar_height), std::max(s.heights.height, 2.0f)};
+    return Body{p - glm::vec3(0.0f, 0.0f, s.heights.avatar_height), std::max(s.heights.height * s.draw_ratio(), 2.0f)};
 }
 
 } // namespace

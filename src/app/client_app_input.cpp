@@ -449,6 +449,7 @@ game::CameraTarget ClientApp::camera_target(const glm::vec3& feet) const {
     glm::mat4 root;
     if (const DrawnActors* actors = t.sitting ? drawn_actors() : nullptr; actors && actors->drawn_bone(me->id, 0, root))
         t.root_bone_z = root[3].z;
+    game::size_camera_target(t, floor_offset_, view_ratio(t.mount_seat_z.has_value()));
     return t;
 }
 
@@ -475,7 +476,28 @@ void ClientApp::update_game_camera(const glm::vec3& feet) {
     camera_.pitch = std::clamp(pitch * glm::pi<float>() / 256.0f, -1.55f, 1.55f);
 }
 
-glm::vec3 ClientApp::eye_position(bool first_person_view) const {
+float ClientApp::view_ratio(bool seated) const {
+    const game::Spawn* me = view_actor();
+    if (!me) return 1.0f;
+    if (seated)
+        if (auto it = conn_->world().spawns.find(me->mount_id); it != conn_->world().spawns.end())
+            return it->second.draw_ratio();
+    return me->draw_ratio();
+}
+
+glm::vec3 ClientApp::drawn_eye_position(bool first_person_view) const {
+    return clear_drawn_eye(eye_at(first_person_view, true));
+}
+
+glm::vec3 ClientApp::clear_drawn_eye(const glm::vec3& drawn) const {
+    if (view_ratio() == 1.0f && view_ratio(true) == 1.0f) return drawn;
+    // From the actor's own eye, which has room, to the drawn one: a tall one stays under the ceiling.
+    const glm::vec3 own = eye_position();
+    if (glm::distance(own, drawn) < 0.01f) return drawn;
+    return camera_sweep()(own, drawn, 0.25f).value_or(own);
+}
+
+glm::vec3 ClientApp::eye_at(bool first_person_view, bool drawn) const {
     const game::Spawn* me = view_actor();
     // PlayerClient vfd0 for a classic model on foot: ViewHeight - AvatarHeight above z (7.44 above the feet for a
     // human). New-style models use the actor definition's +0x48, whose writer is not traced (docs/unknowns.md).
@@ -491,24 +513,36 @@ glm::vec3 ClientApp::eye_position(bool first_person_view) const {
         if (auto it = conn_->world().spawns.find(me->mount_id); it != conn_->world().spawns.end()) m = &it->second;
         glm::vec3 at = m ? (m->display_valid ? m->display_position : m->position) : feet_ + glm::vec3(0, 0, floor_offset_);
         float seat = at.z + 3.5f;
+        bool seated = false;
         const DrawnActors* actors = drawn_actors();
         auto rider = actors ? actors->choose_model(*me).model : nullptr;
         if (actors && m) {
             const auto* mm = actors->drawn_model(m->id);
             int bone = mm && rider ? mm->mount_point_bone(rider->code) : -1;
             glm::mat4 w;
-            if (bone >= 0 && actors->drawn_bone(m->id, bone, w)) seat = w[3].z;
+            if (bone >= 0 && actors->drawn_bone(m->id, bone, w)) {
+                seat = w[3].z;
+                seated = true;
+            }
+        }
+        const float ratio = drawn ? view_ratio(seated) : 1.0f;
+        if (ratio != 1.0f) {
+            eye *= ratio;
+            // Without the seat: 3.5 over the mount's z, both from its feet.
+            if (!seated && m) seat += (m->heights.avatar_height + 3.5f) * (ratio - 1.0f);
         }
         const auto& tables = conn_->world().height_tables;
         float forward = rider && tables ? tables->fpc_offset(rider->code) : 0.0f;
         if (m && me->race == 367 && m->race == 472) forward += 3.5f;
         else if (m && m->race == 472) forward += 2.0f;
         else forward += 1.0f;
+        forward *= ratio;
         glm::vec2 dir(std::cos(yaw_), std::sin(yaw_)); // heading 0 faces +x (game/coords.h)
         return glm::vec3(glm::vec2(at.x, at.y) + dir * forward, seat + eye);
     }
     const bool ducking_in_first_person = first_person_view && me && view_actor_posture(*me) == net::kStandCrouching;
-    return feet_ + glm::vec3(0, 0, game::on_foot_view_height(floor_offset_, eye, ducking_in_first_person));
+    const float height = game::on_foot_view_height(floor_offset_, eye, ducking_in_first_person);
+    return feet_ + glm::vec3(0, 0, drawn ? game::drawn_view_height(height, view_ratio()) : height);
 }
 
 std::optional<glm::vec3> ClientApp::first_person_sit_position(float dt) {
@@ -537,7 +571,7 @@ std::optional<glm::vec3> ClientApp::first_person_sit_position(float dt) {
     pose.loop = false;
     glm::mat4 root;
     if (!render::actor_bone_world(pose, 0, root)) return std::nullopt;
-    return glm::vec3(root[3]);
+    return clear_drawn_eye(glm::vec3(root[3]));
 }
 
 // What the abilities code needs from the client this frame (app/actions_ui.h).

@@ -106,7 +106,7 @@ void spawn_ground_shades(const game::WorldState& world, const ActorRenderer& act
                               : s.stand_state == net::kStandCrouching   ? kCrouchingHeight
                                                                    : 1.0f;
         out.push_back(ground_shade_of(at - glm::vec3(0.0f, 0.0f, s.heights.avatar_height), model->bounds_min,
-                                      model->bounds_max, s.heights.model_scale, posture));
+                                      model->bounds_max, s.drawn_scale(), posture));
     }
 }
 

@@ -1002,6 +1002,23 @@ typedef struct HailstoneUcsV1 {
     int (*channel)(void* host, const char* name, int joined_only);
 } HailstoneUcsV1;
 
+/* How large spawns are drawn, on this client alone. Requires read, ui and extend, and an active plugin. Only the
+ * picture (and with it clicks on the model, the name's height and the player's camera) changes: collision, reach, melee
+ * range, movement and everything sent keep the game's size. */
+#define HAILSTONE_SERVICE_SPAWN_VISUALS "spawn_visuals"
+#define HAILSTONE_DRAW_SIZE_MIN 1.0f
+#define HAILSTONE_DRAW_SIZE_MAX 250.0f
+typedef struct HailstoneSpawnVisualsV1 {
+    uint32_t size;
+    /* Draws the spawn at `draw_size`, in the units the game sizes spawns in (a human is 6), until 0 gives it its own
+     * size back. Returns 1 when done, 0 when refused: a missing permission, a spawn that is gone or has another
+     * incarnation, a size outside the limits, or a spawn another plugin sizes. A rider is drawn at its mount's scale,
+     * so size the mount. Setting the same size again is cheap. */
+    int (*set_size)(void* host, uint32_t spawn_id, uint64_t incarnation, float draw_size);
+    /* Gives back every spawn this plugin sized. Its unload, set_active(0) or a lost permission does the same. */
+    void (*clear)(void* host);
+} HailstoneSpawnVisualsV1;
+
 /* Host-managed integer settings. Requires ui. Returns 1 on success, 0 on refusal.
  * Declare a switch with min=0, max=1. Keys are local to the caller. Label and section are optional. */
 #define HAILSTONE_SERVICE_SETTINGS "settings"

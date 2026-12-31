@@ -2059,8 +2059,15 @@ private:
     game::CameraSweep camera_sweep() const;
     const game::Spawn* view_actor() const;
     std::uint8_t view_actor_posture(const game::Spawn& actor) const;
-    // The view actor's eye. The rendered first-person view follows the actor's crouch.
-    glm::vec3 eye_position(bool first_person_view = false) const;
+    // The view actor's eye at the size the game gives it, for what it can see and target.
+    glm::vec3 eye_position() const { return eye_at(false, false); }
+    // Where the camera has that eye: at the size the actor is drawn (Spawn::draw_ratio), stopped where scenery is in
+    // the way. The rendered first-person view follows the actor's crouch.
+    glm::vec3 drawn_eye_position(bool first_person_view) const;
+    glm::vec3 eye_at(bool first_person_view, bool drawn) const;
+    // How many times its own size the view actor is drawn: a rider seated on its mount takes the mount's.
+    float view_ratio(bool seated = false) const;
+    glm::vec3 clear_drawn_eye(const glm::vec3& drawn) const;
     std::optional<glm::vec3> first_person_sit_position(float dt);
     void draw_ui(float fps, const AbilityView& ability);
     bool update_in_game_ui(AbilityView& ability);
@@ -3647,7 +3654,7 @@ private:
     std::function<void(const game::PickSegment&, const game::PickTriangleSink&)>
     pick_mesh(const game::CollisionMesh& m) const;
     // How far above the feet the isometric camera looks: the middle of the body.
-    float iso_focus_height() const { return floor_offset_ * 0.5f + 2.0f; }
+    float iso_focus_height() const { return game::drawn_view_height(floor_offset_ * 0.5f + 2.0f, view_ratio()); }
     // The mark where a click's walk ends (a ring on the ground, drawn as the target ring is): where, since when (the
     // click's flash), and when the walk ended (it fades); its own ring renderer, made on first use.
     struct IsoMarker {

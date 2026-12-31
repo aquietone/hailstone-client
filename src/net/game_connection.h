@@ -792,6 +792,12 @@ public:
     // resize of a changed spawn.
     enum class DebugModel { Changed, Restored, NotChanged, UnknownCode, NoPlayer, NoTarget };
     DebugModel debug_model(std::string_view args, bool on_target = false);
+    // The size `owner` (a plugin; not 0) has a spawn drawn at (game::Spawn::draw_size), 0 to give it back; nothing is
+    // sent and its game size stays. False for a spawn that is gone or another incarnation, one another owner sizes, or
+    // a size outside kDrawSizeMin..kDrawSizeMax.
+    static constexpr float kDrawSizeMin = 1.0f, kDrawSizeMax = 250.0f;
+    bool set_draw_size(std::uint32_t owner, std::uint32_t id, std::uint64_t incarnation, float size);
+    void clear_draw_sizes(std::uint32_t owner);
     std::optional<game::FlingMotion> take_local_fling() {
         if (!in_zone_before_exit() || zone_change_pending_) local_fling_motion_.reset();
         return std::exchange(local_fling_motion_, {});

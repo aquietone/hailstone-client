@@ -424,6 +424,17 @@ TEST_CASE("A spawn's model is placed where it stands, turned its way, for a pose
     draw = actor_spawn_draw(spawn, *model, nullptr);
     CHECK(draw.position == glm::vec3(1, 2, 3));
     CHECK(draw.yaw == 0.0f);
+    // A plugin's drawn size: scaled about the feet, AvatarHeight below the spawn's z.
+    spawn.heights.height = 6.0f;
+    spawn.heights.avatar_height = 3.0f;
+    spawn.draw_size = 2.0f;
+    draw = actor_spawn_draw(spawn, *model, nullptr);
+    CHECK(draw.scale == doctest::Approx(0.5f));
+    CHECK(draw.position.z == doctest::Approx(1.0f)); // the feet at 0, the origin a third of 3 above them
+    spawn.draw_size = 12.0f;
+    draw = actor_spawn_draw(spawn, *model, nullptr);
+    CHECK(draw.scale == doctest::Approx(3.0f));
+    CHECK(draw.position.z == doctest::Approx(6.0f));
 }
 
 TEST_CASE("Portable actors skin on the CPU for a module that does not draw rhi::Actors") {

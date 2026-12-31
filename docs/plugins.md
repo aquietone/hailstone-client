@@ -1141,6 +1141,7 @@ be kept until the plugin unloads. Pass the plugin's own `host->host` to each met
 | `events` | 1 | `HailstoneEventsV1` | [Filtered events](scripting-reference.md#filtered-events) through `subscribe`, `poll`, `unsubscribe` |
 | `services` | 1 | `HailstoneServicesV1` | [Local requests](scripting-reference.md#services-between-add-ons) through `publish`, `withdraw`, `provider`, `call` |
 | `settings` | 1 | `HailstoneSettingsV1` | [Generated controls](ui-api.md#declarative-add-on-settings) through `declare`, `get`, `set`, `reset` |
+| `spawn_visuals` | 1 | `HailstoneSpawnVisualsV1` | [Drawn spawn sizes](#drawn-spawn-sizes) through `set_size`, `clear`. Compiled plugins only |
 | `spawns` | 1 | `HailstoneSpawnsV1` | `get`, `next`, `page` call `get_spawn`, `next_spawn`, `get_spawn_page` |
 | `ucs` | 1 | `HailstoneUcsV1` | `status`, `send`, `subscribe`, `channel` call their `ucs_*` counterparts |
 
@@ -1162,6 +1163,25 @@ if (actors && actors->size >= sizeof(*actors)) {
 
 See [spawn pages](#get_spawn_page) for continuation and [Lua services](scripting-reference.md#versioned-services)
 for the equivalent script interface.
+
+#### Drawn spawn sizes
+
+`spawn_visuals` sets how large a spawn is drawn on this client alone, as MacroQuest's MQ2AutoSize does. It needs
+`read`, `ui` and `extend`, and works only while the plugin is active.
+
+- `set_size(host, spawn_id, incarnation, draw_size)` draws the spawn at that size, in the units the game sizes spawns
+  in (a human is 6), from `HAILSTONE_DRAW_SIZE_MIN` (1) to `HAILSTONE_DRAW_SIZE_MAX` (250). 0 gives it its own size
+  back. It returns 0 for a missing permission, a spawn that is gone or has another incarnation, a size out of range,
+  or a spawn another plugin already sizes.
+- `clear(host)` gives back every spawn the plugin sized. Unloading, `set_active(0)` and losing a permission do too, and
+  a spawn that leaves takes its drawn size with it: size it again when it returns.
+- The feet stay on the ground. The model, its shadow, name and spell effects follow the drawn size, and so does what a
+  click on the model hits.
+- Collision, reach, melee range, the target ring, movement, whether you can see your target, TLOs and everything sent to
+  the server keep the game's size. A size the server sends (OP_ChangeSize) shows once the plugin's is given back.
+- The camera follows the size the player is drawn at, in every camera mode, and stops under a ceiling. Clicks and Tab
+  targeting go by what the camera sees, as they do at any zoom.
+- A rider is drawn on its mount at the mount's scale, so size the mount.
 
 For events and local requests, both `read` and `events` are required. The topic names, queue limits,
 service names, permission checks and unload behavior are shared with Lua. Pass `HAILSTONE_EVENT_ANY`

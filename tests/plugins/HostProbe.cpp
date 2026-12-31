@@ -166,6 +166,20 @@ void probe_settings(void*, const char*) {
     WriteChatf("[Probe] settings %d %d %d %d %d", added, changed, got, value, reset);
 }
 
+// "<id> <incarnation> <size>", or "clear".
+void probe_draw_size(void*, const char* args) {
+    if (!HAILSTONE_HOST_HAS(host, get_service)) return;
+    auto* v = static_cast<const HailstoneSpawnVisualsV1*>(
+        host->get_service(host->host, HAILSTONE_SERVICE_SPAWN_VISUALS, 1));
+    if (!v || v->size < sizeof(*v)) return;
+    unsigned id = 0;
+    unsigned long long incarnation = 0;
+    float size = 0.0f;
+    if (args && std::string_view(args) == "clear") v->clear(host->host);
+    else if (args && std::sscanf(args, "%u %llu %f", &id, &incarnation, &size) == 3)
+        WriteChatf("[Probe] draw size %d", v->set_size(host->host, id, incarnation, size));
+}
+
 void probe_bus(void*, const char* args) {
     auto* h = host->host;
     const auto* e = static_cast<const HailstoneEventsV1*>(host->get_service(h, "events", 1));
@@ -1716,6 +1730,7 @@ HAILSTONE_API void InitializePlugin(void) {
     AddCommand("/probesettings", probe_settings, nullptr);
     AddCommand("/probebus", probe_bus, nullptr);
     AddCommand("/probegetservice", probe_get_service, nullptr);
+    AddCommand("/probedrawsize", probe_draw_size, nullptr);
     AddCommand("/probepage", probe_page, nullptr);
     AddCommand("/proberecords", probe_record_sizes, nullptr);
     AddCommand("/probethread", probe_thread, nullptr);

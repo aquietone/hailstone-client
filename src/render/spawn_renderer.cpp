@@ -169,7 +169,7 @@ void SpawnRenderer::draw(const FrameInfo& frame, const glm::mat4& view_proj, con
     std::uint32_t count = 0;
     for (const auto& [id, s] : world.spawns) {
         if (id == hide_id || count == kMaxInstances || (skip && skip->contains(id))) continue;
-        float height = std::clamp(s.size > 0.0f ? s.size : 6.0f, 1.0f, 60.0f);
+        float height = std::clamp((s.size > 0.0f ? s.size : 6.0f) * s.draw_ratio(), 1.0f, 60.0f);
         float width = height * 0.4f;
         float yaw = game::heading_to_yaw(s.display_valid ? s.display_heading : s.heading);
         glm::vec3 at = s.display_valid ? s.display_position : s.position;

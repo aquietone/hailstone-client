@@ -1400,6 +1400,23 @@ int h_nameplate_register(void* h, HailstoneNameplateFn fn, void* userdata) {
     return l.nameplate_owner != 0;
 }
 
+// The spawn_visuals service: the sizes this plugin has spawns drawn at (game::Spawn::draw_size), under its hook owner.
+void clear_draw_sizes(Loaded& l) {
+    if (auto* c = connection_of(l)) c->clear_draw_sizes(l.owner);
+}
+
+static_assert(HAILSTONE_DRAW_SIZE_MIN == net::GameConnection::kDrawSizeMin &&
+              HAILSTONE_DRAW_SIZE_MAX == net::GameConnection::kDrawSizeMax);
+
+int h_set_draw_size(void* h, std::uint32_t id, std::uint64_t incarnation, float size) {
+    auto& l = Loaded::of(h);
+    if (!nameplates_allowed(l)) return 0; // the same permissions: what the world view shows of a spawn
+    auto* c = connection_of(l);
+    return c && c->set_draw_size(l.owner, id, incarnation, size) ? 1 : 0;
+}
+
+void h_clear_draw_sizes(void* h) { clear_draw_sizes(Loaded::of(h)); }
+
 int h_nameplate_unregister(void* h) { return remove_nameplates(Loaded::of(h)); }
 
 NativeNameplateFrame* current_nameplate_frame(void* h) {
@@ -1462,6 +1479,7 @@ void h_set_active(void* h, int active) {
             l.host->world_geometry.retire(l.owner);
             l.host->world_placement.retire(l.owner);
             remove_nameplates(l);
+            clear_draw_sizes(l);
             if (l.host->env.ui) l.host->env.ui->remove_contributions(l.name);
         }
     }
@@ -3854,6 +3872,9 @@ const void* h_get_service(void*, const char* name, std::uint32_t version) {
     static constexpr HailstoneSettingsV1 settings{sizeof(HailstoneSettingsV1), main_only<h_declare_setting>,
                                                   main_only<h_get_setting>, main_only<h_set_setting>,
                                                   main_only<h_reset_setting>};
+    static constexpr HailstoneSpawnVisualsV1 visuals{sizeof(HailstoneSpawnVisualsV1), main_only<h_set_draw_size>,
+                                                     main_only<h_clear_draw_sizes>};
+    if (key == HAILSTONE_SERVICE_SPAWN_VISUALS) return &visuals;
     if (key == HAILSTONE_SERVICE_EVENTS) return &events;
     if (key == HAILSTONE_SERVICE_SERVICES) return &services;
     if (key == HAILSTONE_SERVICE_SPAWNS) return &spawns;
@@ -4275,6 +4296,7 @@ std::size_t remove_other_copies(const fs::path& keep) {
 void discard(NativePlugins::Impl& m, std::unique_ptr<Loaded> l, bool shutdown) {
     l->unload_pending = true; l->active = false;
     remove_nameplates(*l);
+    clear_draw_sizes(*l);
     m.world_geometry.retire(l->owner);
     m.world_placement.retire(l->owner);
     std::erase(m.world_owners, l->owner);
@@ -4846,7 +4868,10 @@ void NativePlugins::policy_changed(const std::vector<std::string>& autoload, boo
             m.env.hooks->remove_ucs(l->owner);
             l->ucs.clear();
         }
-        if (!l->can(kNameplateCaps)) remove_nameplates(*l);
+        if (!l->can(kNameplateCaps)) {
+            remove_nameplates(*l);
+            clear_draw_sizes(*l);
+        }
         if (!l->can(kCapUi | kCapExtend)) {
             l->world_ready = false; m.world_geometry.retire(l->owner); std::erase(m.world_owners, l->owner);
             m.world_placement.retire(l->owner);

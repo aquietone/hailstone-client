@@ -8,7 +8,7 @@ namespace hailstone::app::client_internal {
 SpawnPickSource ClientApp::spawn_pick_source(std::uint32_t id, const game::Spawn& spawn) const {
     SpawnPickSource source;
     source.position = spawn.display_valid ? spawn.display_position : spawn.position;
-    source.size = spawn.size;
+    source.size = spawn.size * spawn.draw_ratio();
     if (!actor_renderer_ && !portable_actors_) return source;
     // A body-less skeleton (race 127's IVM): its model, drawn or past the actor clip.
     const auto choice = actor_renderer_ ? actor_renderer_->request_model(spawn) : portable_actors_->request_model(spawn);

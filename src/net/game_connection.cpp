@@ -5333,6 +5333,31 @@ bool GameConnection::restore_debug_model(std::uint32_t id) {
     return true;
 }
 
+bool GameConnection::set_draw_size(std::uint32_t owner, std::uint32_t id, std::uint64_t incarnation, float size) {
+    const auto it = world_.spawns.find(id);
+    if (!owner || it == world_.spawns.end() || it->second.incarnation != incarnation) return false;
+    game::Spawn& sp = it->second;
+    if (sp.draw_size_owner && sp.draw_size_owner != owner) return false;
+    if (size == 0.0f) {
+        sp.draw_size = 0.0f;
+        sp.draw_size_owner = 0;
+        return true;
+    }
+    if (!(size >= kDrawSizeMin && size <= kDrawSizeMax)) return false; // a NaN too
+    sp.draw_size = size;
+    sp.draw_size_owner = owner;
+    return true;
+}
+
+void GameConnection::clear_draw_sizes(std::uint32_t owner) {
+    if (!owner) return;
+    for (auto& [id, sp] : world_.spawns) {
+        if (sp.draw_size_owner != owner) continue;
+        sp.draw_size = 0.0f;
+        sp.draw_size_owner = 0;
+    }
+}
+
 GameConnection::DebugModel GameConnection::debug_model(std::string_view args, bool on_target) {
     std::string code; // the word, any case, spaces dropped
     for (char ch : args)

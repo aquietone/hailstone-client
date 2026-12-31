@@ -586,7 +586,7 @@ void SpellParticles::update(net::GameConnection& conn, std::span<const net::Spel
         if (it == world.spawns.end()) return std::nullopt;
         game::EmitterAttachment a;
         // The actor's root GetScaleFactor (its model scale) and GetParticleScaleFactor (moddat.ini PESFactor).
-        if (it->second.heights.model_scale > 0.0f) a.actor_scale = it->second.heights.model_scale;
+        if (it->second.heights.model_scale > 0.0f) a.actor_scale = it->second.drawn_scale();
         if (actors || portable_actors_) {
             if (const assets::CharacterModel* model = model_for(actors, id, false)) a.particle_scale = particle_scale(*model);
             if (pt >= 0 && pt < kBloodPoint)
@@ -745,7 +745,7 @@ std::optional<game::StageActor> SpellParticles::stage_actor(const net::GameConne
     a.id = id;
     a.position = s.display_valid ? s.display_position : s.position;
     a.level = s.level > 0 ? s.level : 1;
-    a.height = s.heights.height; // Height (+0x13c): the size, or racedata's default
+    a.height = s.heights.height * s.draw_ratio(); // Height (+0x13c): the size, or racedata's default
     // The points are the model's, drawn or not: a spawn not drawn this frame (the player in first person, one out of
     // view) still has them in the original, and an emitter made without a point would stay where it was made.
     a.model_known = false;

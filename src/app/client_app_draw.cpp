@@ -158,13 +158,14 @@ glm::vec3 ClientApp::actor_nameplate_head(const game::Spawn& spawn, glm::vec3 ba
     std::optional<glm::vec3> seat;
     if (const DrawnActors* actors = drawn_actors()) {
         if (auto model = actors->ready_model(spawn); model && model->bounds_max.z > model->bounds_min.z)
-            body_top = model->standing_top() * spawn.heights.model_scale +
-                       render::actor_model_z_offset(*model, spawn.heights.model_scale, conn_->world().height_tables.get());
+            body_top = model->standing_top() * spawn.drawn_scale() +
+                       render::actor_model_z_offset(*model, spawn.drawn_scale(), conn_->world().height_tables.get());
         if (glm::vec3 seated; actors->rider_top(spawn.id, seated)) seat = seated;
     }
-    // A /debug_model spawn's drawn model is raised (Spawn::debug_model_rise), and its name with it.
-    base.z += spawn.debug_model_rise;
-    return nameplate_head(base, body_top, spawn.heights.view_height - spawn.heights.avatar_height, seat);
+    // A /debug_model or plugin-sized spawn's drawn model is raised or lowered (Spawn::drawn_rise), its name with it.
+    base.z += spawn.drawn_rise();
+    return nameplate_head(base, body_top,
+                          (spawn.heights.view_height - spawn.heights.avatar_height) * spawn.draw_ratio(), seat);
 }
 
 void ClientApp::draw_nameplates(const render::FrameInfo& frame, const glm::mat4& view_proj, const glm::mat4& scene_view_proj,

@@ -25,10 +25,11 @@ struct EyeZ {
 };
 EyeZ eye_z(const CameraTarget& t) {
     EyeZ z;
-    z.wanted = t.position.z + t.eye_height;
+    z.wanted = t.position.z + t.drawn_eye.value_or(t.eye_height);
     z.pivot = t.ducking ? t.position.z + kDuckEye : z.wanted;
     if (t.riding) {
-        z.wanted = t.mount_seat_z ? t.eye_height + *t.mount_seat_z : t.position.z + t.eye_height + kMountEye;
+        z.wanted = t.mount_seat_z ? t.eye_height + *t.mount_seat_z
+                                  : t.position.z + t.drawn_eye.value_or(t.eye_height + kMountEye);
         z.pivot = z.wanted;
     }
     return z;
@@ -170,6 +171,19 @@ void reset_camera_defaults(std::array<GameCamera, 6>& cameras) {
     u2.heading = 277.0f;
     u2.height = 18.0f;
     u2.look_pitch = true;
+}
+
+float drawn_view_height(float view, float ratio) {
+    constexpr float kLowestDrawnView = 1.25f; // a little over the near plane (kCameraNear)
+    const float drawn = view * ratio;
+    return ratio < 1.0f ? std::max(drawn, std::min(view, kLowestDrawnView)) : drawn;
+}
+
+void size_camera_target(CameraTarget& t, float avatar_height, float ratio) {
+    if (ratio == 1.0f) return;
+    const float eye = t.riding ? t.eye_height + kMountEye : t.eye_height;
+    t.drawn_eye = drawn_view_height(avatar_height + eye, ratio) - avatar_height;
+    t.eye_height *= ratio;
 }
 
 float on_foot_view_height(float avatar_height, float eye_height, bool ducking_in_first_person) {

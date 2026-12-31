@@ -1135,7 +1135,7 @@ void ClientApp::place_camera(float dt, std::optional<float> body_yaw) {
     camera_.yaw = yaw_ - behind * step_turn_ + (wheel_follow ? chase_heading_ : 0.0f);
     const float orbit_pitch = wheel_follow ? wheel_follow_pitch_offset_ : 0.0f;
     camera_.pitch = std::clamp(pitch_ - behind * step_pitch_ + orbit_pitch, -1.5f, 1.5f);
-    const glm::vec3 eye = eye_position(camera_type_ == game::kCameraFirstPerson) -
+    const glm::vec3 eye = drawn_eye_position(camera_type_ == game::kCameraFirstPerson) -
                           (seated ? glm::vec3(0.0f) : behind * step_move_);
     camera_focus_eye_ = eye;
     camera_.position = first_person_sit_position(dt).value_or(eye);
@@ -1219,6 +1219,8 @@ void ClientApp::place_camera(float dt, std::optional<float> body_yaw) {
         game::UserCameraTarget target;
         target.position = feet_ + glm::vec3(0, 0, floor_offset_);
         target.eye_height = game::eye_height(me->heights, me->race, me->mount_id != 0);
+        if (const float ratio = me->draw_ratio(); ratio != 1.0f)
+            target.eye_height = game::drawn_view_height(floor_offset_ + target.eye_height, ratio) - floor_offset_;
         game::UserCameraPose pose = game::user_camera_update(customization_camera_, target, true);
         camera_.position = pose.position;
         camera_.yaw = game::heading_to_yaw(pose.heading);

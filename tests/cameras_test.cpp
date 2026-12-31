@@ -263,6 +263,45 @@ TEST_CASE("First-person ducking puts the view at the unmounted spawn's Z") {
     CHECK(on_foot_view_height(1.5f, 2.25f, true) == 1.5f);
 }
 
+TEST_CASE("The camera follows the size a plugin has the player drawn at") {
+    CHECK(drawn_view_height(7.44f, 1.0f) == 7.44f);
+    CHECK(drawn_view_height(7.44f, 0.5f) == doctest::Approx(3.72f));
+    CHECK(drawn_view_height(7.44f, 2.0f) == doctest::Approx(14.88f));
+    CHECK(drawn_view_height(7.44f, 0.01f) == 1.25f); // the near plane stays out of the ground
+    CHECK(drawn_view_height(0.8f, 0.5f) == 0.8f);    // but a view already lower is not raised
+
+    CameraTarget own;
+    own.position = {10.0f, 20.0f, 33.75f}; // feet at 30
+    own.eye_height = 3.69f;
+    auto place_at = [&](int type, const CameraTarget& t) {
+        std::array<GameCamera, 6> c;
+        reset_camera_defaults(c);
+        return update_camera(type, c[type], t, {}).position;
+    };
+    CameraTarget same = own;
+    size_camera_target(same, 3.75f, 1.0f);
+    CHECK_FALSE(same.drawn_eye);
+    CHECK(same.eye_height == own.eye_height);
+    for (const float ratio : {0.5f, 2.0f}) {
+        CameraTarget t = own;
+        size_camera_target(t, 3.75f, ratio);
+        CHECK(t.position == own.position); // the sweeps start at the spawn's own z
+        for (const int type : {kCameraOverhead, kCameraChase, kCameraUser1, kCameraUser2})
+            CHECK(place_at(type, t).z - place_at(type, own).z == doctest::Approx(7.44f * (ratio - 1.0f)));
+        // The chase camera stays behind a small player, not in front.
+        CHECK(own.position.x - place_at(kCameraChase, t).x == doctest::Approx(3.69f * ratio));
+    }
+    CameraTarget riding = own;
+    riding.riding = true;
+    riding.mount_seat_z = 36.0f; // as drawn: the seat has the mount's drawn size already
+    size_camera_target(riding, 3.75f, 0.5f);
+    CHECK(place_at(kCameraChase, riding).z == doctest::Approx(36.0f + 3.69f * 0.5f));
+    riding = own;
+    riding.riding = true;
+    size_camera_target(riding, 3.75f, 0.5f); // no seat: 3.5 over z, from the feet
+    CHECK(place_at(kCameraChase, riding).z == doctest::Approx(30.0f + (3.75f + 3.69f + 3.5f) * 0.5f));
+}
+
 TEST_CASE("First-person sit follows the classic animation down, holds, and reverses on stand") {
     SitCameraAnimation camera;
     camera.step(1, kStandStateStanding, 0.0f);

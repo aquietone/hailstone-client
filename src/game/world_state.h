@@ -1200,6 +1200,15 @@ namespace hailstone::game {
 		// eye, name and ring are raised, its new AvatarHeight less its old. The server still places it for its own
 		// model's AvatarHeight; only the look moves, not its position. 0 for every other spawn.
 		float debug_model_rise = 0.0f;
+		// Hailstone (the SDK's spawn_visuals service): the size a plugin has this spawn drawn at on this client alone,
+		// in Height's units (0: its own), and the plugin that set it. Only drawing reads it, through the calls below;
+		// heights and size stay the server's for collision, reach, melee range, movement and scripts.
+		float draw_size = 0.0f;
+		std::uint32_t draw_size_owner = 0;
+		float draw_ratio() const { return draw_size > 0.0f && heights.height > 0.0f ? draw_size / heights.height : 1.0f; }
+		float drawn_scale() const { return heights.model_scale * draw_ratio(); }
+		// How far the drawn model is raised: the feet stay AvatarHeight below the spawn's z whatever its drawn size.
+		float drawn_rise() const { return debug_model_rise - heights.avatar_height * (1.0f - draw_ratio()); }
 		// What the actor was made with (WorldState::ActorModel): a tunic point (the definition's +0x34), and the
 		// HUM / HUF fallback model. Riding asks both (game/mounts.h).
 		bool tunic_point = false;

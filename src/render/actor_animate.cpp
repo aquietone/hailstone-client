@@ -28,7 +28,7 @@ ActorDraw animate_spawn(SpawnAnimation& st, const SpawnAnimationStep& step) {
     const std::uint32_t id = step.id;
     const glm::vec3 pos = step.position;
     const float heading = step.heading;
-    const float scale = s.heights.model_scale; // the actor's scale: SetHeights' +0x31c (game/spawn_heights.h)
+    const float scale = s.drawn_scale(); // the actor's scale: SetHeights' +0x31c (game/spawn_heights.h), or a plugin's drawn size
     const bool fresh = step.fresh, was_alive = step.was_alive;
     const bool dead = spawn_dead(s.is_corpse, s.stand_state);
     const float dt = step.dt, skipped = step.skipped;
@@ -249,7 +249,7 @@ ActorDraw animate_spawn(SpawnAnimation& st, const SpawnAnimationStep& step) {
     a.model = model;
     a.mesh = step.mesh;
     a.position = pos + glm::vec3(0.0f, 0.0f, actor_model_z_offset(*model, scale, world.height_tables.get()) +
-                                                s.debug_model_rise);
+                                                s.drawn_rise());
     a.yaw = game::heading_to_yaw(heading);
     a.scale = scale;
     a.clip = lower.clip;

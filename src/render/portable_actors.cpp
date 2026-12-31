@@ -1014,13 +1014,13 @@ struct PortableActors::State {
         actor.position = step.position;
         actor.heading = step.heading;
         actor.matrix = actor_draw_matrix(actor.draw);
-        actor.scale = s.heights.model_scale;
+        actor.scale = s.drawn_scale();
         actor.seated = actor.draw.attached;
         // A rider takes its mount's seat and scale (actor_seat_rider).
         actor.radius = geometry.radius * (actor.seated ? std::max({glm::length(actor.matrix[0]),
                                                                    glm::length(actor.matrix[1]),
                                                                    glm::length(actor.matrix[2])})
-                                                       : s.heights.model_scale);
+                                                       : s.drawn_scale());
     }
 
     void begin(const glm::mat4& vp, const glm::vec3& camera, double seconds) {
